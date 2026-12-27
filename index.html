@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0a5cff"><link rel="icon" href="icon-192.png">
+<title>Sponsogram</title>
+<meta name="claude:search" content="A job listing scam checker for people seeking visa-sponsored work abroad. Paste an advert, pick a country, and see warning signs, good signs and how to verify the employer.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#e6f0ff;--card:#fff;--ink:#0b1f4d;--mute:#47598a;--line:#a9c4f5;--act:#0a5cff;--bad:#b42318;--ok:#067647;--warn:#93590c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1726;--card:#19243a;--ink:#eef2f8;--mute:#a8b5cc;--line:#34425e;--act:#3b6fe0;--bad:#ff8a80;--ok:#5fd39a;--warn:#f2bd61;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1726;--card:#19243a;--ink:#eef2f8;--mute:#a8b5cc;--line:#34425e;--act:#3b6fe0;--bad:#ff8a80;--ok:#5fd39a;--warn:#f2bd61;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px}h1{margin:-20px -16px 0;padding:28px 16px 0;font-size:2rem;background:#0a5cff;color:#fff}h1+p{margin:0 -16px;padding:6px 16px 22px;background:linear-gradient(#0a5cff,#0754d6);color:#fff;border-radius:0 0 24px 24px}h2{font-size:1.05rem;margin:20px 0 6px}p{margin:6px 0;color:var(--mute)}
+label{display:block;margin:14px 0 4px;font-weight:600}
+select,textarea,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;margin-top:10px}#go{background:var(--act);color:#fff;border:0;font-weight:700}
+.row{display:flex;gap:8px}
+#out:not(:empty){background:var(--card);border-radius:14px;padding:16px;margin-top:16px;border-top:8px solid var(--c)}
+.flag{display:block;margin:-16px -16px 0;padding:18px 16px;border-radius:8px 8px 0 0;color:#fff;font-size:1.35rem;font-weight:700}.bad{background:#b42318}.warn{background:#8a5300}.ok{background:#067647}ul{padding-left:20px;margin:6px 0}a{color:inherit}
+</style></head><body><main>
+<h1>Sponsogram</h1><p>Check a job advert before you send money or documents.</p>
+<label for="c">Job country</label>
+<select id="c"><option>Ireland</option><option>United Kingdom</option><option>Canada</option><option>Australia</option><option>Another EU country</option></select>
+<label for="z">Where you are from</label>
+<select id="z"></select>
+<label for="t">Paste the advert or message</label>
+<textarea id="t" rows="8" placeholder="Include the salary, employer name, contact details and requirements"></textarea>
+<div class="row"><button id="g">Try a good example</button><button id="b">Try a scam example</button></div>
+<button id="go">Check this job</button>
+<h2>Colour key</h2><p>🔴 Red: scam warning signs, or something that may stop you qualifying. Do not pay or send documents.</p><p>🟠 Orange: something is missing or suspicious. Verify before you go further.</p><p>🟢 Green: no warning words found. You still need to verify the employer.</p>
+<div id="out" aria-live="polite"></div>
+<div id="hist"></div>
+<p>This checks wording only. It cannot prove a job is real.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const bad=[[/(pay|send|deposit|transfer)[^.\n]{0,50}(fee|money|usd|\$|€|£)|(processing|registration|visa|placement|application) fee/i,35,"Mentions paying a fee. Check this before anything else; never pay for a job offer."],
+[/western union|moneygram|mukuru|bitcoin|crypto|gift card/i,35,"Asks for a hard-to-reverse payment method."],
+[/guaranteed (visa|job)|100% (visa|guarantee)/i,25,"Promises a guaranteed job or visa."],
+[/no (interview|experience)( is)? (needed|required)/i,15,"Says no interview or experience is needed."],
+[/@(gmail|yahoo|hotmail|outlook)\./i,20,"Uses a free email address."],
+[/whatsapp|telegram/i,15,"Moves you to WhatsApp or Telegram."],
+[/urgent|limited slots|act now|apply today only/i,10,"Pressures you to act fast."],
+[/(send|submit)[^.\n]{0,40}passport/i,20,"Asks for your passport early."],
+[/(no|not able to|cannot|unable to)[^.\n]{0,20}sponsor|must (already )?have (the )?(right to work|work authori[sz])/i,40,"Appears to offer no sponsorship."]];
+const good=[[/(visa )?sponsorship (is )?(available|offered|provided)|certificate of sponsorship|employment permit|LMIA|subclass (482|186)|skills in demand/i,"Names sponsorship or a permit route."],
+[/(€|£|\$|CAD|AUD|EUR)\s?\d/i,"States pay."],[/interview/i,"Mentions an interview."],[/https?:\/\/|www\./i,"Gives a website to check."]];
+const reg={"Ireland":["Irish employment permit information and statistics","https://enterprise.gov.ie/en/what-we-do/workplace-and-skills/employment-permits/","Past permits do not mean this vacancy is sponsored."],
+"United Kingdom":["UK register of licensed sponsors","https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers","Match the exact legal name. A licence does not mean every job is sponsored."],
+"Canada":["Canada’s positive LMIA employer lists","https://open.canada.ca","Search “positive LMIA employers”. Some permits need no LMIA."],
+"Australia":["Australian Home Affairs visa pages","https://immi.homeaffairs.gov.au","Ask which visa subclass is offered and confirm the employer can nominate you."],
+"Another EU country":["EURES, the EU job portal","https://eures.europa.eu","Then check that country’s official immigration site."]};
+const quals=/QQI( level)? ?\d|NVQ( level)? ?\d|RQF( level)? ?\d|certificate (III|IV)\b|bachelor|diploma|degree|NMBI|NMC|IELTS|OET|driving licen[cs]e/gi;
+const li=a=>"<ul>"+a.map(x=>"<li>"+x+"</li>").join("")+"</ul>";
+$("z").innerHTML='<option value="your country">Choose your country</option>'+"Afghanistan,Albania,Algeria,Andorra,Angola,Antigua and Barbuda,Argentina,Armenia,Australia,Austria,Azerbaijan,Bahamas,Bahrain,Bangladesh,Barbados,Belarus,Belgium,Belize,Benin,Bhutan,Bolivia,Bosnia and Herzegovina,Botswana,Brazil,Brunei,Bulgaria,Burkina Faso,Burundi,Cabo Verde,Cambodia,Cameroon,Canada,Central African Republic,Chad,Chile,China,Colombia,Comoros,Congo (Brazzaville),Congo (DRC),Costa Rica,Croatia,Cuba,Cyprus,Czechia,Côte d’Ivoire,Denmark,Djibouti,Dominica,Dominican Republic,Ecuador,Egypt,El Salvador,Equatorial Guinea,Eritrea,Estonia,Eswatini,Ethiopia,Fiji,Finland,France,Gabon,Gambia,Georgia,Germany,Ghana,Greece,Grenada,Guatemala,Guinea,Guinea-Bissau,Guyana,Haiti,Honduras,Hungary,Iceland,India,Indonesia,Iran,Iraq,Ireland,Israel,Italy,Jamaica,Japan,Jordan,Kazakhstan,Kenya,Kiribati,Kosovo,Kuwait,Kyrgyzstan,Laos,Latvia,Lebanon,Lesotho,Liberia,Libya,Liechtenstein,Lithuania,Luxembourg,Madagascar,Malawi,Malaysia,Maldives,Mali,Malta,Marshall Islands,Mauritania,Mauritius,Mexico,Micronesia,Moldova,Monaco,Mongolia,Montenegro,Morocco,Mozambique,Myanmar,Namibia,Nauru,Nepal,Netherlands,New Zealand,Nicaragua,Niger,Nigeria,North Korea,North Macedonia,Norway,Oman,Pakistan,Palau,Palestine,Panama,Papua New Guinea,Paraguay,Peru,Philippines,Poland,Portugal,Qatar,Romania,Russia,Rwanda,Saint Kitts and Nevis,Saint Lucia,Saint Vincent and the Grenadines,Samoa,San Marino,Sao Tome and Principe,Saudi Arabia,Senegal,Serbia,Seychelles,Sierra Leone,Singapore,Slovakia,Slovenia,Solomon Islands,Somalia,South Africa,South Korea,South Sudan,Spain,Sri Lanka,Sudan,Suriname,Sweden,Switzerland,Syria,Taiwan,Tajikistan,Tanzania,Thailand,Timor-Leste,Togo,Tonga,Trinidad and Tobago,Tunisia,Turkey,Turkmenistan,Tuvalu,Uganda,Ukraine,United Arab Emirates,United Kingdom,United States,Uruguay,Uzbekistan,Vanuatu,Vatican City,Venezuela,Vietnam,Yemen,Zambia,Zimbabwe".split(",").map(x=>"<option>"+x+"</option>").join("");
+let h=[];try{h=JSON.parse(localStorage.sg||"[]")}catch(e){}
+function showH(){$("hist").innerHTML=h.length?"<h2>Recent checks</h2>"+li(h):""}
+$("g").onclick=()=>{$("c").value="Ireland";$("t").value="Healthcare assistant, Cork. €33,000 per year. Employment permit sponsorship available. QQI Level 5 required. Interview by video. Apply at www.example.com"};
+$("b").onclick=()=>{$("c").value="Canada";$("t").value="URGENT! Guaranteed visa to Canada, no interview required. Pay $350 processing fee by Western Union. WhatsApp us, send passport to jobs@gmail.com"};
+$("go").onclick=()=>{const t=$("t").value.trim(),o=$("out");
+if(t.length<40){o.style.setProperty("--c","var(--warn)");o.textContent="Paste more of the advert, at least a few lines.";return}
+const f=bad.filter(r=>r[0].test(t)),ok=good.filter(r=>r[0].test(t)),risk=f.reduce((s,r)=>s+r[1],0);
+const n=$("c").value,from=$("z").value.trim().replace(/[<>&]/g,"")||"your country",zw=/^zimbabwe$/i.test(from),eea=/^(austria|belgium|bulgaria|croatia|cyprus|czechia|czech republic|denmark|estonia|finland|france|germany|greece|hungary|iceland|italy|latvia|liechtenstein|lithuania|luxembourg|malta|netherlands|norway|poland|portugal|romania|slovakia|slovenia|spain|sweden|switzerland)$/i.test(from),ire=/^ireland$/i.test(from),uk=/^(uk|united kingdom)$/i.test(from),free=$("c").value==="Ireland"?eea||ire||uk:$("c").value==="Another EU country"?eea||ire:$("c").value==="United Kingdom"?uk||ire:from.toLowerCase()===$("c").value.toLowerCase(),care=/care (worker|assistant)|healthcare assistant|home carer|senior carer/i.test(t),why=[],todo=[];let stop=false;
+const pay=Number((t.match(/[€£]\s?(\d{2,3}),?(\d{3})/)||[]).slice(1).join(""));
+if(free)why.push(`As a citizen of ${from}, you generally need no work permit for this country.`);
+if(n==="Ireland"&&!free){const min=care?32691:36605;if(pay&&pay<min){stop=true;why.push(`The stated pay is below the permit minimum of €${min.toLocaleString()} seen in 2026 sources. Some roles differ, and rates may rise in 2027.`)}
+why.push(`From ${from}, you will generally need an employment permit. Some nationalities also need an entry visa.`);
+if(care)why.push("QQI Level 5: many employers, including the HSE, want it or an equivalent to start. For the permit it is expected at renewal after 2 years.");
+if(care||/QQI( level)? ?5/i.test(t)){why.push(zw?"Zimbabwe: we found no confirmed automatic equivalent of a QQI Level 5 healthcare award. ZNQF level numbers do not match Irish ones, and a Nurse Aide Certificate is not automatically equal.":`Do not assume a qualification from ${from} equals QQI Level 5. Get it compared first.`);todo.push("Search your exact award on qsearch.qqi.ie (QQI’s foreign qualification database). If it is not listed, ask QQI for advice and ask the employer if they will accept it.")}
+todo.push("Ask the employer who applies for the employment permit, and check your qualification with QQI.")}
+if(n==="United Kingdom"&&!free){if(care){stop=true;why.push("New applicants from abroad cannot get a visa for care worker or senior care worker jobs (closed July 2025).")}else why.push("Most jobs must be degree level. The general salary minimum is £41,700, with some lower rates.");
+why.push(zw?"From Zimbabwe, expect to need an approved English test and a TB test.":`From ${from}, check whether you need an approved English test and a TB test.`);todo.push("Ask for the job code and Certificate of Sponsorship details, and check them on GOV.UK.")}
+if(n==="Canada"&&!free){why.push("Most employer-sponsored jobs need an LMIA, and you still need your own work permit.");todo.push("Ask for the LMIA number and job code.")}
+if(n==="Australia"&&!free){why.push("Your occupation, experience, English and sometimes a skills assessment all count.");todo.push("Ask for the visa subclass and occupation code.")}
+if(n==="Another EU country"&&!free){why.push("Rules differ by country. You will usually need a work permit and visa.");todo.push("Find the job on that country’s official immigration site.")}
+if(stop||risk>=35)todo.unshift("Do not send money or your passport. If you already paid, contact your bank or mobile money provider and report it to police.");
+todo.push("Look for another employer on the official list if this one is not there or will not answer.");
+const v=stop||risk>=35?["🔴 Red flag","bad"]:risk>0||ok.length<2?["🟠 Be careful, verify first","warn"]:["🟢 No warning words, still verify","ok"];
+const q=[...new Set(t.match(quals)||[])],r=reg[$("c").value];
+o.style.setProperty("--c",`var(--${v[1]})`);
+o.innerHTML=`<strong class="flag ${v[1]}" role="alert">${v[0]}</strong><h2>${stop?"Why you may not qualify":"Can you qualify?"}</h2>${li(why)}<h2>What you can do</h2>${li(todo)}<h2>Warning signs</h2>${f.length?li(f.map(x=>x[2])):"<p>None matched.</p>"}<h2>Good signs</h2>${ok.length?li(ok.map(x=>x[1])):"<p>None matched. No clear sponsorship offer found.</p>"}${q.length?"<h2>Requirements to compare</h2>"+li(q)+"<p>Ask the official recognition body whether your qualification or licence counts.</p>":""}<h2>Verify the employer</h2><p><a href="${r[1]}" target="_blank" rel="noopener">${r[0]}</a>. ${r[2]}</p><p>Contact the employer through its own website, not the number in the message.</p>`;
+h=[`${$("c").value}: ${v[0]} (${new Date().toLocaleDateString()})`,...h].slice(0,5);try{localStorage.sg=JSON.stringify(h)}catch(e){}showH();o.scrollIntoView({behavior:"smooth"})};
+showH();
+</script><p style="text-align:center"><a href="privacy.html">Privacy policy</a></p>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body></html>
